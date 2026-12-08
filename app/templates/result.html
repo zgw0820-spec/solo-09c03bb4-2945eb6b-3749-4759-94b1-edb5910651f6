@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>恢复结果 - 灯光提示 WAL 恢复台</title>
+<style>
+  body { font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+         max-width: 860px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 1.6rem; }
+  .banner { padding: .7rem 1rem; border-radius: 6px; font-weight: 700; }
+  .ok   { background: #e6f4ea; color: #1e7e34; }
+  .warn { background: #fff8e1; color: #9c6f00; }
+  .err  { background: #fdecea; color: #b71c1c; }
+  table { border-collapse: collapse; width: 100%; margin-top: .5rem; }
+  th, td { border: 1px solid #ccc; padding: .35rem .6rem; text-align: left; font-size: .92rem; }
+  th { background: #f0f0f0; }
+  ul { line-height: 1.7; }
+  .actions { margin-top: 1.4rem; display: flex; gap: 1rem; align-items: center; }
+  .btn { padding: .5rem 1.2rem; background: #1565c0; color: #fff; border-radius: 4px;
+         text-decoration: none; }
+  code { background: #f4f4f4; padding: 0 .3rem; }
+</style>
+</head>
+<body>
+{% set status_text = {
+  'recovered': '已恢复到两边一致的最后提交点',
+  'no_common_commit': '没有共同提交帧，已交付主库原状态',
+  'rejected': '日志头不兼容，已退回'
+} %}
+{% set status_cls = {
+  'recovered': 'ok', 'no_common_commit': 'warn', 'rejected': 'err'
+} %}
+<h1>恢复结果</h1>
+<div class="banner {{ status_cls[r.status] }}">{{ status_text[r.status] }}</div>
+
+<ul>
+{% for m in r.messages %}<li>{{ m }}</li>{% endfor %}
+</ul>
+
+{% if r.recovered_commit_frame %}
+<p>恢复到的提交帧：<b>第 {{ r.recovered_commit_frame }} 帧</b>
+   （共同前缀 {{ r.common_prefix }} 帧，共回放 {{ r.replayed_frames }} 帧，产物 {{ r.db_pages }} 页）</p>
+{% endif %}
+{% if r.first_issue %}
+<p>首个缺帧 / 坏帧 / 分歧位置：<b>第 {{ r.first_issue.frame }} 帧</b> —— {{ r.first_issue.detail }}</p>
+{% endif %}
+{% if r.integrity %}
+<p>产物完整性自检（integrity_check）：<code>{{ r.integrity }}</code></p>
+{% endif %}
+
+{% if r.wals %}
+<h2>两份日志核验明细</h2>
+<table>
+  <tr><th></th><th>{{ r.wals[0].name }}</th><th>{{ r.wals[1].name }}</th></tr>
+  <tr><td>校验和字节序</td><td>{{ r.wals[0].endian }}</td><td>{{ r.wals[1].endian }}</td></tr>
+  <tr><td>页大小</td><td>{{ r.wals[0].page_size }}</td><td>{{ r.wals[1].page_size }}</td></tr>
+  <tr><td>检查点序号</td><td>{{ r.wals[0].ckpt_seq }}</td><td>{{ r.wals[1].ckpt_seq }}</td></tr>
+  <tr><td>盐值</td><td>{{ r.wals[0].salt1 }} / {{ r.wals[0].salt2 }}</td>
+      <td>{{ r.wals[1].salt1 }} / {{ r.wals[1].salt2 }}</td></tr>
+  <tr><td>文件内完整帧</td><td>{{ r.wals[0].frames_total }}</td><td>{{ r.wals[1].frames_total }}</td></tr>
+  <tr><td>尾部不完整字节</td><td>{{ r.wals[0].partial_tail }}</td><td>{{ r.wals[1].partial_tail }}</td></tr>
+  <tr><td>通过核验的有效帧</td><td>{{ r.wals[0].valid_frames }}</td><td>{{ r.wals[1].valid_frames }}</td></tr>
+  <tr><td>提交帧</td><td>{{ r.wals[0].commits }}</td><td>{{ r.wals[1].commits }}</td></tr>
+  <tr><td>链终止原因</td>
+      <td>{{ r.wals[0].stop_reason }}{% if r.wals[0].stop_frame %}（第 {{ r.wals[0].stop_frame }} 帧）{% endif %}</td>
+      <td>{{ r.wals[1].stop_reason }}{% if r.wals[1].stop_frame %}（第 {{ r.wals[1].stop_frame }} 帧）{% endif %}</td></tr>
+</table>
+{% endif %}
+
+{% if r.preview %}
+<h2>提示预览（表 <code>{{ r.preview.table }}</code>，共 {{ r.preview.total }} 条，显示前 {{ r.preview.rows|length }} 条）</h2>
+<table>
+  <tr>{% for c in r.preview.columns %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for row in r.preview.rows %}
+  <tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+<div class="actions">
+{% if r.download %}
+<a class="btn" href="/download/{{ job }}">下载独立 SQLite 单文件</a>
+{% endif %}
+<a href="/">返回继续恢复</a>
+</div>
+</body>
+</html>

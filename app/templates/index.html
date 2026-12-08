@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灯光提示 WAL 恢复台</title>
+<style>
+  body { font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+         max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; }
+  .note { background: #f4f6f8; border-left: 4px solid #607d8b; padding: .6rem .9rem; }
+  form { margin-top: 1.2rem; display: grid; gap: .9rem; }
+  label { display: grid; gap: .3rem; font-weight: 600; }
+  input[type=file] { font-weight: 400; }
+  button { width: fit-content; padding: .5rem 1.6rem; font-size: 1rem; cursor: pointer; }
+  small { color: #666; }
+</style>
+</head>
+<body>
+<h1>灯光提示恢复台（双 WAL 核验）</h1>
+<p class="note">
+上传<b>同一检查点</b>的 SQLite 主库备份，以及两台值班机<b>同一轮</b>留下的 WAL 日志
+（页大小限 4 KiB）。系统逐页核验两条连续校验链，只回放到<b>两边一致的最后一个提交点</b>；
+没有共同提交帧时交付主库原状态；日志头不兼容直接退回。上传的原件只读留存，不会被修改。
+</p>
+<form method="post" action="/recover" enctype="multipart/form-data">
+  <label>主库备份（.db / .sqlite）
+    <input type="file" name="main_db" required>
+  </label>
+  <label>值班机 A 的 WAL
+    <input type="file" name="wal_a" required>
+  </label>
+  <label>值班机 B 的 WAL
+    <input type="file" name="wal_b" required>
+  </label>
+  <button type="submit">开始恢复</button>
+  <small>恢复完成后可预览提示号、灯位、亮度，并下载可独立打开的 SQLite 单文件。</small>
+</form>
+</body>
+</html>
